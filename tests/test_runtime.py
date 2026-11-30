@@ -26,7 +26,7 @@ class RuntimeRunTest(unittest.IsolatedAsyncioTestCase):
             "version": "3.4.2",
             "os": "Mac",
             "os_type": 1,
-            "ip_address": "10.0.0.1",
+            "ip_address": "198.18.0.1",
         }
         args = Namespace(username="alice")
         with patch.dict(os.environ, {"SECURE_ACCESS_DEVICE_ADDRESS": ""}, clear=True):
@@ -56,11 +56,11 @@ class RuntimeRunTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_run_writes_outputs_and_serves_proxy_with_current_args(self):
         policy = Policy.from_api({
-            "resourceHost": "10.16.185.1-254",
-            "GatewayIP": "bacore.smartfren.com",
+            "resourceHost": "192.0.2.1-254",
+            "GatewayIP": "gateway.example.net",
             "gatewayPort": "8443",
             "resourcePort": "22",
-            "ipRange": "10.16.185.1-10.16.185.254",
+            "ipRange": "192.0.2.1-192.0.2.254",
         })
         args = Namespace(
             policy_file=None,

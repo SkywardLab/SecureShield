@@ -10,8 +10,8 @@ class TunnelFactoryTest(unittest.IsolatedAsyncioTestCase):
     async def test_open_creates_gateway_session_with_config_and_destination(self):
         policy = Policy.from_api({
             "resourceHost": "app.example.com",
-            "resourceIP": "192.168.1.10",
-            "actualResourceIp": "10.0.0.10",
+            "resourceIP": "198.18.1.10",
+            "actualResourceIp": "198.18.0.10",
             "GatewayIP": "gateway.example.com",
             "gatewayPort": "8443",
             "resourcePort": "443",
@@ -36,7 +36,7 @@ class TunnelFactoryTest(unittest.IsolatedAsyncioTestCase):
                 return "reader", "writer"
 
         with patch("secureshield_py.tunnel_factory.GatewaySession", FakeGatewaySession):
-            reader, writer = await TunnelFactory(config).open(policy, "10.0.0.20", 8443)
+            reader, writer = await TunnelFactory(config).open(policy, "198.18.0.20", 8443)
 
         self.assertEqual((reader, writer), ("reader", "writer"))
         self.assertEqual(created["args"], (policy,))
@@ -45,7 +45,7 @@ class TunnelFactoryTest(unittest.IsolatedAsyncioTestCase):
             "cafile": "/tmp/ca.pem",
             "certfile": "/tmp/cert.pem",
             "keyfile": "/tmp/key.pem",
-            "destination_host": "10.0.0.20",
+            "destination_host": "198.18.0.20",
             "destination_port": 8443,
         })
 

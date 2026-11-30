@@ -15,8 +15,6 @@ secureshield_py/certs/*.pem
 deploy/secureshield.env
 *.key
 *.deviceId
-license_private_key.hex
-license_public_key.hex
 
 # Generated outputs
 build/

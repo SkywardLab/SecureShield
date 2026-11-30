@@ -15,8 +15,8 @@ from secureshield_py.policy import Policy
 def _policy(**overrides):
     raw = {
         "resourceHost": "git.internal.corp",
-        "resourceIP": "10.20.0.5",
-        "GatewayIP": "10.0.0.1",
+        "resourceIP": "198.18.20.5",
+        "GatewayIP": "198.18.0.1",
         "gatewayPort": 8443,
         "resourcePort": 443,
     }
@@ -27,14 +27,14 @@ def _policy(**overrides):
 class PacContentTests(unittest.TestCase):
     def test_exact_hosts_and_cidr_and_range(self):
         policies = [
-            _policy(ipCIDR=["10.20.0.0/16"], ipRange="192.168.1.10-192.168.1.20"),
+            _policy(ipCIDR=["198.18.0.0/16"], ipRange="198.18.1.10-198.18.1.20"),
         ]
         js = sp._pac_data(policies, "SOCKS 127.0.0.1:5050")
         self.assertIn('"git.internal.corp"', js)
-        self.assertIn('"10.20.0.5"', js)
-        self.assertIn('isInNet(host, "10.20.0.0", "255.255.0.0")', js)
-        lo = int(__import__("ipaddress").ip_address("192.168.1.10"))
-        hi = int(__import__("ipaddress").ip_address("192.168.1.20"))
+        self.assertIn('"198.18.20.5"', js)
+        self.assertIn('isInNet(host, "198.18.0.0", "255.255.0.0")', js)
+        lo = int(__import__("ipaddress").ip_address("198.18.1.10"))
+        hi = int(__import__("ipaddress").ip_address("198.18.1.20"))
         self.assertIn(f"ip >= {lo} && ip <= {hi}", js)
         self.assertIn('var proxy = "SOCKS 127.0.0.1:5050";', js)
         self.assertIn('return "DIRECT";', js)

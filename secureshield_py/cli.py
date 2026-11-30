@@ -7,7 +7,6 @@ from pathlib import Path
 
 from .config import load_config
 from .env import getenv
-from .license import ensure_licensed
 from .runtime import (
     apply_env_defaults,
     require_existing_file,
@@ -37,11 +36,9 @@ def parse_args() -> argparse.Namespace:
 
     parser = argparse.ArgumentParser(description="Python secure access client skeleton")
     parser.add_argument("--config", default=pre_args.config, help="JSON config file")
-    parser.add_argument("--controller", default=config.get("controller", "https://bacore.smartfren.com:443"))
+    parser.add_argument("--controller", default=config.get("controller", "https://gateway.example.net:443"))
     parser.add_argument("--username", default=config.get("username"))
     parser.add_argument("--password", default=getenv("SECURE_ACCESS_PASSWORD", config.get("password")))
-    parser.add_argument("--license", default=getenv("SECURE_ACCESS_LICENSE", config.get("license")), help="hardware-signed offline license; sign with: python3 -m secureshield_py.license sign")
-    parser.add_argument("--license-public-key", default=getenv("SECURE_ACCESS_LICENSE_PUBLIC_KEY", config.get("license_public_key")), help="hardware public key hex used to verify --license; generate with: python3 -m secureshield_py.license keygen")
     parser.add_argument("--token", default=getenv("SECURE_ACCESS_TOKEN", config.get("token")))
     parser.add_argument("--device-id", default=config.get("device_id"))
     parser.add_argument("--policy-file", help="JSON file containing Policies array; useful for offline testing")
@@ -97,7 +94,6 @@ def main() -> None:
                 "config not found at %s; running on built-in defaults (pass --config <file>)",
                 args.config,
             )
-        ensure_licensed(args)
         asyncio.run(run(args))
     except KeyboardInterrupt:
         LOG.info("stopped")

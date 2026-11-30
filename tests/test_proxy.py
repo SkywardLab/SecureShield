@@ -20,11 +20,11 @@ async def wait_until(predicate, timeout=1.0):
 class ProxyPolicyMissTest(unittest.TestCase):
     def make_proxy(self):
         policy = Policy.from_api({
-            "resourceHost": "10.16.185.1-254",
-            "GatewayIP": "bacore.smartfren.com",
+            "resourceHost": "192.0.2.1-254",
+            "GatewayIP": "gateway.example.net",
             "gatewayPort": "8443",
             "resourcePort": "8443",
-            "ipRange": "10.16.185.1-10.16.185.254",
+            "ipRange": "192.0.2.1-192.0.2.254",
         })
         return LocalProxy(
             [policy],
@@ -41,27 +41,27 @@ class ProxyPolicyMissTest(unittest.TestCase):
         proxy = self.make_proxy()
 
         with self.assertRaises(RuntimeError) as raised:
-            proxy.choose_policy_for_request("202.70.52.28", 8443)
+            proxy.choose_policy_for_request("gateway.example.net", 8443)
 
         message = str(raised.exception)
         self.assertIn("possible Proxifier gateway self-loop", message)
-        self.assertIn("bacore.smartfren.com:8443", message)
+        self.assertIn("gateway.example.net:8443", message)
 
     def test_policy_miss_on_other_port_keeps_normal_policy_error(self):
         proxy = self.make_proxy()
 
-        message = format_policy_miss("202.70.52.28", 22, proxy.policies)
+        message = format_policy_miss("gateway.example.net", 22, proxy.policies)
 
-        self.assertEqual(message, "target host not found in policies: 202.70.52.28")
-        self.assertFalse(looks_like_gateway_self_loop("202.70.52.28", 22, proxy.policies))
+        self.assertEqual(message, "target host not found in policies: gateway.example.net")
+        self.assertFalse(looks_like_gateway_self_loop("gateway.example.net", 22, proxy.policies))
 
 
 class LocalProxyRoutingDelegationTest(unittest.TestCase):
     def test_constructor_builds_proxy_config_from_existing_arguments(self):
         policy = Policy.from_api({
             "resourceHost": "app.example.com",
-            "resourceIP": "192.168.1.10",
-            "actualResourceIp": "10.0.0.10",
+            "resourceIP": "198.18.1.10",
+            "actualResourceIp": "198.18.0.10",
             "GatewayIP": "gateway.example.com",
             "gatewayPort": "8443",
             "resourcePort": "443",
@@ -77,7 +77,7 @@ class LocalProxyRoutingDelegationTest(unittest.TestCase):
             keyfile="/tmp/key.pem",
             mode="socks5",
             target_index=1,
-            target_host="10.0.0.10",
+            target_host="198.18.0.10",
             destination_host="db.internal.example.com",
             target_port=3389,
         )
@@ -90,18 +90,18 @@ class LocalProxyRoutingDelegationTest(unittest.TestCase):
         self.assertEqual(proxy.config.keyfile, "/tmp/key.pem")
         self.assertEqual(proxy.config.mode, "socks5")
         self.assertEqual(proxy.config.target_index, 1)
-        self.assertEqual(proxy.config.target_host, "10.0.0.10")
+        self.assertEqual(proxy.config.target_host, "198.18.0.10")
         self.assertEqual(proxy.config.destination_host, "db.internal.example.com")
         self.assertEqual(proxy.config.target_port, 3389)
         self.assertIs(proxy.router.choose_default(), policy)
 
     def test_compatibility_routing_methods_delegate_to_policy_router(self):
         policy = Policy.from_api({
-            "resourceHost": "10.16.185.1-254",
-            "GatewayIP": "bacore.smartfren.com",
+            "resourceHost": "192.0.2.1-254",
+            "GatewayIP": "gateway.example.net",
             "gatewayPort": "8443",
             "resourcePort": "22",
-            "ipRange": "10.16.185.1-10.16.185.254",
+            "ipRange": "192.0.2.1-192.0.2.254",
         })
         proxy = LocalProxy(
             [policy],
@@ -112,14 +112,14 @@ class LocalProxyRoutingDelegationTest(unittest.TestCase):
             certfile=None,
             keyfile=None,
             mode="socks5",
-            target_host="10.16.185.130",
+            target_host="192.0.2.130",
             target_port=2222,
         )
 
         self.assertIs(proxy.choose_policy(), policy)
-        self.assertIs(proxy.choose_policy_for_host("10.16.185.214"), policy)
-        self.assertIs(proxy.choose_policy_for_request("10.16.185.214", 22), policy)
-        self.assertEqual(proxy.destination_host(policy), "10.16.185.130")
+        self.assertIs(proxy.choose_policy_for_host("192.0.2.214"), policy)
+        self.assertIs(proxy.choose_policy_for_request("192.0.2.214", 22), policy)
+        self.assertEqual(proxy.destination_host(policy), "192.0.2.130")
         self.assertEqual(proxy.destination_port(policy), 2222)
 
 
@@ -264,11 +264,11 @@ class LocalProxyTaskTrackingTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_cancelled_socks5_handler_aborts_writers_and_relay_tasks(self):
         policy = Policy.from_api({
-            "resourceHost": "10.16.185.1-254",
-            "GatewayIP": "bacore.smartfren.com",
+            "resourceHost": "192.0.2.1-254",
+            "GatewayIP": "gateway.example.net",
             "gatewayPort": "8443",
             "resourcePort": "22",
-            "ipRange": "10.16.185.1-10.16.185.254",
+            "ipRange": "192.0.2.1-192.0.2.254",
         })
         proxy = LocalProxy(
             [policy],
@@ -313,7 +313,7 @@ class LocalProxyTaskTrackingTest(unittest.IsolatedAsyncioTestCase):
                 await self.transport.aborted_event.wait()
 
         async def fake_socks5_handshake(reader, writer):
-            return "10.16.185.130", 22
+            return "192.0.2.130", 22
 
         class FakeGatewaySession:
             def __init__(self, *args, **kwargs):

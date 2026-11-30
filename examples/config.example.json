@@ -1,5 +1,5 @@
 {
-  "controller": "https://bacore.smartfren.com:443",
+  "controller": "https://gateway.example.net:443",
   "username": "your.username",
   "password": "your.password",
   "device_address": "your-device-address",
@@ -12,7 +12,6 @@
   "keyfile": "~/.config/secureshield/certs/ua_embedded_key.pem",
   "cafile": null,
   "insecure": true,
-  "license": null,
   "policies_out": "secureshield_policies.txt",
   "mode": "socks5",
   "system_proxy": true,

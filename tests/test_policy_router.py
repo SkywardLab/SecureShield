@@ -7,13 +7,13 @@ from secureshield_py.proxy_config import ProxyConfig
 
 def make_policy(**overrides):
     raw = {
-        "resourceHost": "10.16.185.1-254",
-        "resourceIP": "10.16.185.1",
-        "actualResourceIp": "10.16.185.130",
-        "GatewayIP": "bacore.smartfren.com",
+        "resourceHost": "192.0.2.1-254",
+        "resourceIP": "192.0.2.1",
+        "actualResourceIp": "192.0.2.130",
+        "GatewayIP": "gateway.example.net",
         "gatewayPort": "8443",
         "resourcePort": "22",
-        "ipRange": "10.16.185.1-10.16.185.254",
+        "ipRange": "192.0.2.1-192.0.2.254",
     }
     raw.update(overrides)
     return Policy.from_api(raw)
@@ -53,15 +53,15 @@ class ProxyConfigTest(unittest.TestCase):
 
 class PolicyRouterTest(unittest.TestCase):
     def test_choose_default_uses_first_policy(self):
-        first = make_policy(resourceHost="first.example.com", actualResourceIp="10.16.185.10")
-        second = make_policy(resourceHost="second.example.com", actualResourceIp="10.16.185.20")
+        first = make_policy(resourceHost="first.example.com", actualResourceIp="192.0.2.10")
+        second = make_policy(resourceHost="second.example.com", actualResourceIp="192.0.2.20")
         router = PolicyRouter([first, second], make_config())
 
         self.assertIs(router.choose_default(), first)
 
     def test_choose_default_uses_target_index(self):
-        first = make_policy(resourceHost="first.example.com", actualResourceIp="10.16.185.10")
-        second = make_policy(resourceHost="second.example.com", actualResourceIp="10.16.185.20")
+        first = make_policy(resourceHost="first.example.com", actualResourceIp="192.0.2.10")
+        second = make_policy(resourceHost="second.example.com", actualResourceIp="192.0.2.20")
         router = PolicyRouter([first, second], make_config(target_index=2))
 
         self.assertIs(router.choose_default(), second)
@@ -86,45 +86,45 @@ class PolicyRouterTest(unittest.TestCase):
         policy = make_policy()
         router = PolicyRouter([policy], make_config())
 
-        self.assertIs(router.choose_for_host("10.16.185.214"), policy)
+        self.assertIs(router.choose_for_host("192.0.2.214"), policy)
 
     def test_choose_for_host_ignores_pinned_target_index(self):
-        first = make_policy(resourceHost="first.example.com", actualResourceIp="10.16.185.10", ipRange="10.16.185.1-10.16.185.15")
-        second = make_policy(resourceHost="second.example.com", actualResourceIp="10.16.185.20", ipRange="10.16.185.16-10.16.185.254")
+        first = make_policy(resourceHost="first.example.com", actualResourceIp="192.0.2.10", ipRange="192.0.2.1-192.0.2.15")
+        second = make_policy(resourceHost="second.example.com", actualResourceIp="192.0.2.20", ipRange="192.0.2.16-192.0.2.254")
         router = PolicyRouter([first, second], make_config(target_index=2))
 
         with self.assertRaises(RuntimeError) as raised:
-            router.choose_for_host("192.0.2.50")
+            router.choose_for_host("198.19.50.50")
 
-        self.assertEqual(str(raised.exception), "target host not found in policies: 192.0.2.50")
+        self.assertEqual(str(raised.exception), "target host not found in policies: 198.19.50.50")
 
     def test_choose_for_host_still_routes_to_the_policy_that_contains_the_host(self):
-        first = make_policy(resourceHost="first.example.com", actualResourceIp="10.16.185.10", ipRange="10.16.185.1-10.16.185.15")
-        second = make_policy(resourceHost="second.example.com", actualResourceIp="10.16.185.20", ipRange="10.16.185.16-10.16.185.254")
+        first = make_policy(resourceHost="first.example.com", actualResourceIp="192.0.2.10", ipRange="192.0.2.1-192.0.2.15")
+        second = make_policy(resourceHost="second.example.com", actualResourceIp="192.0.2.20", ipRange="192.0.2.16-192.0.2.254")
         router = PolicyRouter([first, second], make_config(target_index=2))
 
-        self.assertIs(router.choose_for_host("10.16.185.10"), first)
-        self.assertIs(router.choose_for_host("10.16.185.20"), second)
+        self.assertIs(router.choose_for_host("192.0.2.10"), first)
+        self.assertIs(router.choose_for_host("192.0.2.20"), second)
 
     def test_policy_miss_on_gateway_port_reports_self_loop(self):
         policy = make_policy()
         router = PolicyRouter([policy], make_config())
 
         with self.assertRaises(RuntimeError) as raised:
-            router.choose_for_request("202.70.52.28", 8443)
+            router.choose_for_request("gateway.example.net", 8443)
 
         message = str(raised.exception)
         self.assertIn("possible Proxifier gateway self-loop", message)
-        self.assertIn("bacore.smartfren.com:8443", message)
+        self.assertIn("gateway.example.net:8443", message)
 
     def test_policy_miss_on_other_port_reports_plain_message(self):
         policy = make_policy()
         router = PolicyRouter([policy], make_config())
 
         with self.assertRaises(RuntimeError) as raised:
-            router.choose_for_request("202.70.52.28", 22)
+            router.choose_for_request("gateway.example.net", 22)
 
-        self.assertEqual(str(raised.exception), "target host not found in policies: 202.70.52.28")
+        self.assertEqual(str(raised.exception), "target host not found in policies: gateway.example.net")
 
     def test_destination_host_uses_override_first(self):
         policy = make_policy()
@@ -134,15 +134,15 @@ class PolicyRouterTest(unittest.TestCase):
 
     def test_destination_host_uses_target_host_when_policy_contains_target(self):
         policy = make_policy()
-        router = PolicyRouter([policy], make_config(target_host="10.16.185.214"))
+        router = PolicyRouter([policy], make_config(target_host="192.0.2.214"))
 
-        self.assertEqual(router.destination_host(policy), "10.16.185.214")
+        self.assertEqual(router.destination_host(policy), "192.0.2.214")
 
     def test_destination_host_falls_back_to_policy_target_host(self):
         policy = make_policy()
         router = PolicyRouter([policy], make_config())
 
-        self.assertEqual(router.destination_host(policy), "10.16.185.130")
+        self.assertEqual(router.destination_host(policy), "192.0.2.130")
 
     def test_destination_port_uses_override_requested_port_then_policy_port(self):
         policy = make_policy(resourcePort="443")
@@ -161,10 +161,10 @@ class PolicyMissHelpersTest(unittest.TestCase):
     def test_helper_functions_remain_available(self):
         policy = make_policy()
 
-        self.assertTrue(looks_like_gateway_self_loop("202.70.52.28", 8443, [policy]))
+        self.assertTrue(looks_like_gateway_self_loop("gateway.example.net", 8443, [policy]))
         self.assertEqual(
-            format_policy_miss("202.70.52.28", 22, [policy]),
-            "target host not found in policies: 202.70.52.28",
+            format_policy_miss("gateway.example.net", 22, [policy]),
+            "target host not found in policies: gateway.example.net",
         )
 
 

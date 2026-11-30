@@ -169,7 +169,7 @@ Verify the listener before testing traffic through the proxy:
 ```bash
 systemctl status secureshield --no-pager
 ss -ltnp | grep ':5050'
-curl --socks5 127.0.0.1:5050 -vk https://10.16.180.43:25000/portal/
+curl --socks5 127.0.0.1:5050 -vk https://198.51.100.43:25000/portal/
 ```
 
 ## Troubleshooting: SOCKS5 Permission denied
@@ -178,7 +178,7 @@ This log means the service process cannot read the configured client
 certificate or key while opening the TLS gateway session:
 
 ```text
-socks5 127.0.0.1:<port> -> 10.16.180.43:25000 via bacore.smartfren.com:8443
+socks5 127.0.0.1:<port> -> 198.51.100.43:25000 via gateway.example.net:8443
 socks5 connection failed: [Errno 13] Permission denied
 curl: (97) cannot complete SOCKS5 connection
 ```
@@ -212,7 +212,7 @@ and other AppArmor-based hosts often do not include `restorecon`.
 Verify through the local SOCKS5 listener:
 
 ```bash
-curl --socks5 127.0.0.1:5050 -vk https://10.16.180.43:25000/portal/
+curl --socks5 127.0.0.1:5050 -vk https://198.51.100.43:25000/portal/
 journalctl -u secureshield -n 50 --no-pager
 ```
 

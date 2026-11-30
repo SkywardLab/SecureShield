@@ -10,11 +10,11 @@ from secureshield_py.proxy_connection import ConnectionHandler
 
 def make_policy():
     return Policy.from_api({
-        "resourceHost": "10.16.185.1-254",
-        "GatewayIP": "bacore.smartfren.com",
+        "resourceHost": "192.0.2.1-254",
+        "GatewayIP": "gateway.example.net",
         "gatewayPort": "8443",
         "resourcePort": "22",
-        "ipRange": "10.16.185.1-10.16.185.254",
+        "ipRange": "192.0.2.1-192.0.2.254",
     })
 
 
@@ -95,7 +95,7 @@ class FailingTunnelFactory:
 class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
     async def test_raw_success_opens_tunnel_and_relays(self):
         policy = make_policy()
-        config = make_config(mode="raw", target_host="10.16.185.130", target_port=2222)
+        config = make_config(mode="raw", target_host="192.0.2.130", target_port=2222)
         router = PolicyRouter([policy], config)
         tunnel_factory = RecordingTunnelFactory()
         handler = ConnectionHandler(config, router, tunnel_factory)
@@ -108,7 +108,7 @@ class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(handler, "_relay_bidirectional", fake_relay_bidirectional):
             await handler.handle_raw_client("client-reader", client_writer)
 
-        self.assertEqual(tunnel_factory.calls, [(policy, "10.16.185.130", 2222)])
+        self.assertEqual(tunnel_factory.calls, [(policy, "192.0.2.130", 2222)])
         self.assertEqual(relay_calls, [("client-reader", client_writer, tunnel_factory.opened_reader, tunnel_factory.gateway_writer)])
         self.assertTrue(client_writer.closed)
         self.assertTrue(tunnel_factory.gateway_writer.closed)
@@ -123,7 +123,7 @@ class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
         relay_called = asyncio.Event()
 
         async def fake_socks5_handshake(reader, writer):
-            return "10.16.185.214", 22
+            return "192.0.2.214", 22
 
         async def fake_relay_bidirectional(client_reader, client_writer_arg, gateway_reader, gateway_writer):
             relay_called.set()
@@ -132,7 +132,7 @@ class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
              patch.object(handler, "_relay_bidirectional", fake_relay_bidirectional):
             await handler.handle_socks5_client("client-reader", client_writer)
 
-        self.assertEqual(tunnel_factory.calls, [(policy, "10.16.185.214", 22)])
+        self.assertEqual(tunnel_factory.calls, [(policy, "192.0.2.214", 22)])
         self.assertEqual(bytes(client_writer.data), b"\x05\x00\x00\x01\x00\x00\x00\x00\x00\x00")
         self.assertTrue(relay_called.is_set())
         self.assertTrue(client_writer.closed)
@@ -147,7 +147,7 @@ class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
         client_writer = FakeWriter()
 
         async def fake_socks5_handshake(reader, writer):
-            return "10.99.0.10", 22
+            return "198.18.99.10", 22
 
         with patch("secureshield_py.proxy_connection.socks5_handshake", fake_socks5_handshake):
             await handler.handle_socks5_client("client-reader", client_writer)
@@ -165,14 +165,14 @@ class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
         client_writer = FakeWriter()
 
         async def fake_socks5_handshake(reader, writer):
-            return "10.99.0.10", 22
+            return "198.18.99.10", 22
 
         with patch("secureshield_py.proxy_connection.socks5_handshake", fake_socks5_handshake), \
              self.assertLogs("secureshield", level="INFO") as logs:
             await handler.handle_socks5_client("client-reader", client_writer)
 
         output = "\n".join(logs.output)
-        self.assertIn("INFO:secureshield:socks5 connection failed: target host not found in policies: 10.99.0.10", output)
+        self.assertIn("INFO:secureshield:socks5 connection failed: target host not found in policies: 198.18.99.10", output)
         self.assertNotIn("Traceback", output)
         self.assertEqual(bytes(client_writer.data), b"\x05\x01\x00\x01\x00\x00\x00\x00\x00\x00")
 
@@ -242,7 +242,7 @@ class ConnectionHandlerTest(unittest.IsolatedAsyncioTestCase):
         both_relays_started = asyncio.Event()
 
         async def fake_socks5_handshake(reader, writer):
-            return "10.16.185.130", 22
+            return "192.0.2.130", 22
 
         async def fake_relay(reader, writer, name):
             nonlocal relay_started, relay_cleaned

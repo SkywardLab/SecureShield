@@ -28,10 +28,10 @@ class Socks5Test(unittest.TestCase):
         return asyncio.run(scenario())
 
     def test_ipv4_request(self):
-        payload = b"\x05\x01\x00" + b"\x05\x01\x00\x01" + bytes([10, 16, 185, 214]) + (22).to_bytes(2, "big")
+        payload = b"\x05\x01\x00" + b"\x05\x01\x00\x01" + bytes([192, 0, 2, 214]) + (22).to_bytes(2, "big")
         result, written = self.run_handshake(payload)
 
-        self.assertEqual(result, ("10.16.185.214", 22))
+        self.assertEqual(result, ("192.0.2.214", 22))
         self.assertEqual(written, b"\x05\x00")
 
     def test_domain_request(self):

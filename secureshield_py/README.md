@@ -15,8 +15,6 @@ The client supports two modes:
 secureshield_py/__main__.py        `python3 -m secureshield_py` entrypoint
 secureshield_py/client.py          Compatibility entrypoint
 secureshield_py/cli.py             CLI parsing and startup orchestration
-secureshield_py/signature module         Pure-stdlib digital signature (RFC 8032) for licenses
-secureshield_py/license.py         hardware-signed offline licenses, hardware license gate, keygen CLI
 secureshield_py/config.py          JSON config loading
 secureshield_py/controller.py      Controller login and policy API client
 secureshield_py/policy.py          Policy parsing, matching, and readable output
@@ -58,66 +56,6 @@ The client reads its settings from:
 
 Use `SECURE_ACCESS_CONFIG` or `--config /path/to/config.json` to override this path.
 
-## License gate
-
-Builds enforce a hardware license gate before the client starts. Startup
-requires an administrator-signed hardware license verified against the public
-key embedded in the build; the client embeds nothing secret. The config only
-needs the license itself. To rotate keys or run against a different keypair,
-override the public key with config `license_public_key`,
-`SECURE_ACCESS_LICENSE_PUBLIC_KEY`, or `--license-public-key`.
-
-```bash
-python3 -m secureshield_py.license keygen --out-dir ./license-admin
-# -> license_private_key.hex (keep secret, 0600) + license_public_key.hex
-```
-
-The public key hex is embedded in the build (`EMBEDDED_LICENSE_PUBLIC_KEY`
-in `secureshield_py/license.py`); update that constant when rotating keys.
-Sign a license bound to the user's hardware ID:
-
-```bash
-python3 -m secureshield_py.license sign \
-    --private-key ./license-admin/license_private_key.hex \
-    --hw-id "<hardware-id>" [--expires 2031-12-31] [--feature vpn]
-```
-
-The user adds the license to the config — nothing else:
-
-```json
-{
-  "license": "eyJhwq..."
-}
-```
-
-A license that is present but invalid/tampered/expired is a hard startup
-error. Verify a license locally: `python3 -m secureshield_py.license verify`.
-
-Client startup without a valid license:
-
-```text
-Device not licensed or hardware signature changed!
-Hardware ID: <hardware-id>
-```
-
-In an interactive terminal the client can accept a pasted license and save it
-back into the config file (atomically, 0600). Non-interactive runs without a
-valid license fail with a startup error instead of prompting.
-
-The client records the current fingerprint as `hardware_id` in the config on
-every startup, so users can copy it from there when requesting a license. The
-value is recomputed each run, so editing it by hand has no effect; the field
-is informational only and is written only when the config file already exists.
-
-When startup succeeds, the log shows:
-
-```text
-loaded 48 policies
-wrote readable policies to secureshield_policies.txt
-127.0.0.1:5050 is SOCKS5 for authorized policy ranges
-local proxy listening on ('127.0.0.1', 5050)
-```
-
 ## Configuration
 
 Create a local config from the safe example:
@@ -135,7 +73,7 @@ Example:
 
 ```json
 {
-  "controller": "https://bacore.smartfren.com:443",
+  "controller": "https://gateway.example.net:443",
   "username": "your.username",
   "password": "your.password",
   "device_address": "your-device-address",
@@ -264,10 +202,10 @@ Filter IP ranges and resource mappings:
 grep -E "^\[|resource_ip|actual_resource_ip|ip_range" secureshield_policies.txt
 ```
 
-Check the `10.16.185.x` range:
+Check the `192.0.2.x` range:
 
 ```bash
-grep -n -A5 -B2 "10.16.185" secureshield_policies.txt
+grep -n -A5 -B2 "192.0.2" secureshield_policies.txt
 ```
 
 ## SOCKS5 mode
@@ -291,19 +229,19 @@ python3 -m secureshield_py
 Test SSH to a host inside the authorized range:
 
 ```bash
-ssh -o ProxyCommand='nc -x 127.0.0.1:5050 -X 5 %h %p' zoms@10.16.185.214
+ssh -o ProxyCommand='nc -x 127.0.0.1:5050 -X 5 %h %p' zoms@192.0.2.214
 ```
 
 Test an SSH banner:
 
 ```bash
-nc -v -x 127.0.0.1:5050 -X 5 10.16.185.214 22
+nc -v -x 127.0.0.1:5050 -X 5 192.0.2.214 22
 ```
 
 Use the same local SOCKS5 proxy for another host:
 
 ```bash
-ssh -o ProxyCommand='nc -x 127.0.0.1:5050 -X 5 %h %p' user@10.16.185.118
+ssh -o ProxyCommand='nc -x 127.0.0.1:5050 -X 5 %h %p' user@192.0.2.118
 ```
 
 ## HTTPS through SOCKS5
@@ -311,13 +249,13 @@ ssh -o ProxyCommand='nc -x 127.0.0.1:5050 -X 5 %h %p' user@10.16.185.118
 Use curl with SOCKS5:
 
 ```bash
-curl -vk --socks5-hostname 127.0.0.1:5050 https://crm.smartfren.com/
+curl -vk --socks5-hostname 127.0.0.1:5050 https://crm.example.com/
 ```
 
 For a host that needs the original hostname in TLS SNI, use the hostname in the URL:
 
 ```bash
-curl -vk --socks5-hostname 127.0.0.1:5050 https://sams.smartfren.com/passwordvault/
+curl -vk --socks5-hostname 127.0.0.1:5050 https://sams.example.com/passwordvault/
 ```
 
 ## Raw mode
@@ -329,7 +267,7 @@ Example config:
 ```json
 {
   "mode": "raw",
-  "target_host": "10.16.185.214",
+  "target_host": "192.0.2.214",
   "target_port": 22,
   "listen_host": "127.0.0.1",
   "listen_port": 5050
@@ -392,13 +330,13 @@ SOCKS5 listener ready:
 Raw listener ready:
 
 ```text
-127.0.0.1:5050 forwards to <host>:<port> via bacore.smartfren.com:8443
+127.0.0.1:5050 forwards to <host>:<port> via gateway.example.net:8443
 ```
 
 Successful SOCKS5 routing:
 
 ```text
-socks5 connection from ... mapped to 10.16.185.214:22 via bacore.smartfren.com:8443
+socks5 connection from ... mapped to 192.0.2.214:22 via gateway.example.net:8443
 ```
 
 Policy miss:
@@ -457,9 +395,6 @@ Notes:
 
 - PyArmor's free trial has no expiry on generated output but excludes BCC/RFT
   modes and string mixing; a paid license strengthens protection further.
-- The embedded license public key lives in
-  `secureshield_py/license.py` (`EMBEDDED_LICENSE_PUBLIC_KEY`); rotate it
-  there and rebuild.
 
 The binary appears at:
 
@@ -486,3 +421,12 @@ Binary validation:
 ```bash
 ./dist/secureshield --policy-file examples/policies.example.json --mode socks5 --listen-port 5050
 ```
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 (GPL-3.0).
+See the `LICENSE` file in the repository root for the full text.
+
+In short: you may run, study, modify, and redistribute this software, including
+in commercial use, provided that any distributed derivative work is also
+licensed under GPL-3.0 and the source is made available. There is no warranty.

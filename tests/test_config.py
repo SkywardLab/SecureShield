@@ -280,7 +280,7 @@ class ConfigTest(unittest.TestCase):
         async def failing_run(_args):
             raise RuntimeError('HTTP 422 /controller/api/user/login: User does not exist.')
 
-        with patch.object(cli, 'parse_args', return_value=args), patch.object(cli, 'run', failing_run), patch.object(cli, 'ensure_licensed'):
+        with patch.object(cli, 'parse_args', return_value=args), patch.object(cli, 'run', failing_run):
             with self.assertLogs('secureshield', level='DEBUG') as logs:
                 with self.assertRaises(SystemExit) as raised:
                     cli.main()
@@ -310,7 +310,7 @@ class ConfigTest(unittest.TestCase):
         async def failing_run(_args):
             raise ValueError('listen_port must be in 0..65535: 70000')
 
-        with patch.object(cli, 'parse_args', return_value=args), patch.object(cli, 'run', failing_run), patch.object(cli, 'ensure_licensed'):
+        with patch.object(cli, 'parse_args', return_value=args), patch.object(cli, 'run', failing_run):
             with self.assertLogs('secureshield', level='DEBUG') as logs:
                 with self.assertRaises(SystemExit) as raised:
                     cli.main()
@@ -337,7 +337,7 @@ class ConfigTest(unittest.TestCase):
         async def failing_run(_args):
             raise OSError(30, 'Read-only file system')
 
-        with patch.object(cli, 'parse_args', return_value=args), patch.object(cli, 'run', failing_run), patch.object(cli, 'ensure_licensed'):
+        with patch.object(cli, 'parse_args', return_value=args), patch.object(cli, 'run', failing_run):
             with self.assertLogs('secureshield', level='ERROR') as logs:
                 with self.assertRaises(SystemExit) as raised:
                     cli.main()

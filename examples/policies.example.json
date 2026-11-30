@@ -1,12 +1,12 @@
 {
   "Policies": [
     {
-      "resourceHost": "bssv9-uat.smartfren.com",
-      "GatewayIP": "bacore.smartfren.com",
+      "resourceHost": "bssv9-uat.example.com",
+      "GatewayIP": "gateway.example.net",
       "gatewayPort": "8443",
       "resourcePort": "8443",
-      "resourceIP": "192.168.254.72",
-      "actualResourceIp": "10.16.180.46",
+      "resourceIP": "198.19.254.72",
+      "actualResourceIp": "198.51.100.46",
       "services": [{"osType": 1, "protocol": "TCP", "portNumber": "1-65535"}]
     }
   ]

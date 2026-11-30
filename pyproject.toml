@@ -8,6 +8,10 @@ version = "0.1.0"
 description = "SecureShield local proxy client"
 readme = { file = "secureshield_py/README.md", content-type = "text/markdown" }
 requires-python = ">=3.9"
+license = { file = "LICENSE" }
+classifiers = [
+  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+]
 
 [project.scripts]
 secureshield = "secureshield_py.cli:main"

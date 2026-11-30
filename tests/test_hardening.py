@@ -16,8 +16,8 @@ from secureshield_py.socks5 import socks5_handshake
 def make_policy():
     return Policy.from_api({
         "resourceHost": "app.example.com",
-        "resourceIP": "192.168.1.10",
-        "actualResourceIp": "10.0.0.10",
+        "resourceIP": "198.18.1.10",
+        "actualResourceIp": "198.18.0.10",
         "GatewayIP": "gateway.example.com",
         "gatewayPort": "8443",
         "resourcePort": "443",
@@ -166,7 +166,7 @@ class LoopbackDetectionTest(unittest.TestCase):
                 self.assertTrue(runtime.is_loopback_host(host))
 
     def test_published_addresses_are_not_loopback(self):
-        for host in ("0.0.0.0", "::", "10.16.185.214", ""):
+        for host in ("0.0.0.0", "::", "192.0.2.214", ""):
             with self.subTest(host=host):
                 self.assertFalse(runtime.is_loopback_host(host))
 
