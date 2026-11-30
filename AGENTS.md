@@ -29,3 +29,4 @@
 - The local listener has no authentication, so a client-supplied destination is authorized only by matching a loaded policy (`Policy.contains_host`). A default policy, `target_index`, or `target_host` may choose where traffic goes, never whether the host is allowed.
 - Generated artifacts that list internal topology (`*policies*.txt`, `*.ppx`) are written 0600 via `private_io`, not with a bare `open()`.
 - The client is GPL-3.0 licensed and has no license gate: startup is gated only by a valid controller login and loaded policies. Config and credential values are runtime secrets; never log them.
+- Never put tab characters in comments, scripts, or commit messages; use spaces only. (The single tab at the start of the Makefile `check` recipe is make-mandated syntax, not a comment.)
