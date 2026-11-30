@@ -19,6 +19,7 @@ deploy/secureshield.env
 # Generated outputs
 build/
 dist/
+release/
 .worktrees/
 .superpowers/
 secureshield_policies.txt
