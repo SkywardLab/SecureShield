@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureShield 客户端架构与流程</title>
+<style>
+  :root {
+    --ink: #1a2332;
+    --sub: #5a6a7e;
+    --line: #d8e0ea;
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --blue: #2563eb;
+    --blue-bg: #eff4ff;
+    --teal: #0d9488;
+    --teal-bg: #ecfdf8;
+    --amber: #b45309;
+    --amber-bg: #fff7e8;
+    --violet: #7c3aed;
+    --violet-bg: #f4efff;
+    --slate-bg: #eef1f6;
+    --red: #b91c1c;
+    --red-bg: #fdecec;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink);
+    padding: 40px 20px 80px; line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header.top { margin-bottom: 28px; }
+  h1 { font-size: 26px; letter-spacing: .5px; }
+  .meta { color: var(--sub); font-size: 13px; margin-top: 6px; }
+  nav { margin: 18px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
+  nav a {
+    text-decoration: none; font-size: 13px; color: var(--blue);
+    background: var(--blue-bg); border: 1px solid #c9d9ff;
+    padding: 5px 12px; border-radius: 999px;
+  }
+  section { margin-top: 36px; }
+  h2 { font-size: 19px; margin-bottom: 4px; }
+  h2 .no { color: var(--blue); margin-right: 6px; }
+  .desc { color: var(--sub); font-size: 14px; margin-bottom: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 22px; overflow-x: auto;
+  }
+  svg { display: block; margin: 0 auto; }
+  svg text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  footer { margin-top: 48px; color: var(--sub); font-size: 12px; text-align: center; }
+  code {
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px;
+    background: var(--slate-bg); padding: 1px 6px; border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>SecureShield 客户端架构与流程</h1>
+  <div class="meta">纯标准库 ZTNA 客户端 · hardware license 门控 · PAC 自动路由 · 对应代码 main 分支 <code>d72933b</code> · 生成于 2026-10-30</div>
+  <nav>
+    <a href="#arch">一、整体架构</a>
+    <a href="#flow">二、启动流程</a>
+    <a href="#conn">三、单连接数据流</a>
+  </nav>
+</header>
+
+<!-- ============================================================ -->
+<section id="arch">
+  <h2><span class="no">一</span>整体架构</h2>
+  <p class="desc">自上而下五层：入口做参数与门禁，运行时向控制器拉策略，本地代理承接应用流量，每条连接经策略匹配后由 TLS 网关隧道送达内网资源。右侧为横切的基础模块。</p>
+  <div class="card">
+  <svg viewBox="0 0 920 700" width="100%">
+    <defs>
+      <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9 z" fill="#8a97a8"/>
+      </marker>
+      <marker id="arrb" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9 z" fill="#2563eb"/>
+      </marker>
+    </defs>
+
+    <!-- 用户应用层 -->
+    <rect x="60" y="16" width="600" height="56" rx="10" fill="#f4efff" stroke="#7c3aed" stroke-width="1.2"/>
+    <text x="360" y="40" text-anchor="middle" font-size="14" font-weight="600" fill="#7c3aed">用户应用层</text>
+    <text x="360" y="60" text-anchor="middle" font-size="12" fill="#5a6a7e">浏览器 · Proxifier · 任意 TCP 客户端（指向 127.0.0.1:5050）</text>
+
+    <line x1="360" y1="72" x2="360" y2="96" stroke="#8a97a8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+    <!-- 本地代理层 -->
+    <rect x="60" y="100" width="600" height="86" rx="10" fill="#eff4ff" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="360" y="124" text-anchor="middle" font-size="14" font-weight="600" fill="#2563eb">本地代理层 · 127.0.0.1:5050</text>
+    <rect x="84" y="138" width="170" height="34" rx="6" fill="#ffffff" stroke="#c9d9ff"/>
+    <text x="169" y="159" text-anchor="middle" font-size="12" fill="#1a2332">proxy.py · LocalProxy</text>
+    <rect x="274" y="138" width="160" height="34" rx="6" fill="#ffffff" stroke="#c9d9ff"/>
+    <text x="354" y="159" text-anchor="middle" font-size="12" fill="#1a2332">socks5.py · 握手解析</text>
+    <rect x="454" y="138" width="182" height="34" rx="6" fill="#ffffff" stroke="#c9d9ff"/>
+    <text x="545" y="159" text-anchor="middle" font-size="12" fill="#1a2332">raw 模式 · 单目标直转</text>
+
+    <line x1="360" y1="186" x2="360" y2="210" stroke="#8a97a8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+    <!-- 策略与连接处理层 -->
+    <rect x="60" y="214" width="600" height="86" rx="10" fill="#ecfdf8" stroke="#0d9488" stroke-width="1.2"/>
+    <text x="360" y="238" text-anchor="middle" font-size="14" font-weight="600" fill="#0d9488">策略与连接处理层</text>
+    <rect x="84" y="252" width="170" height="34" rx="6" fill="#ffffff" stroke="#b5e8de"/>
+    <text x="169" y="273" text-anchor="middle" font-size="12" fill="#1a2332">policy.py · 解析匹配</text>
+    <rect x="274" y="252" width="160" height="34" rx="6" fill="#ffffff" stroke="#b5e8de"/>
+    <text x="354" y="273" text-anchor="middle" font-size="12" fill="#1a2332">policy_router.py · 选路</text>
+    <rect x="454" y="252" width="182" height="34" rx="6" fill="#ffffff" stroke="#b5e8de"/>
+    <text x="545" y="273" text-anchor="middle" font-size="12" fill="#1a2332">proxy_connection.py</text>
+
+    <line x1="360" y1="300" x2="360" y2="324" stroke="#8a97a8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+    <!-- 隧道层 -->
+    <rect x="60" y="328" width="600" height="86" rx="10" fill="#fff7e8" stroke="#b45309" stroke-width="1.2"/>
+    <text x="360" y="352" text-anchor="middle" font-size="14" font-weight="600" fill="#b45309">隧道层 · 出站加密</text>
+    <rect x="84" y="366" width="170" height="34" rx="6" fill="#ffffff" stroke="#f0d9ae"/>
+    <text x="169" y="387" text-anchor="middle" font-size="12" fill="#1a2332">tunnel_factory.py</text>
+    <rect x="274" y="366" width="160" height="34" rx="6" fill="#ffffff" stroke="#f0d9ae"/>
+    <text x="354" y="387" text-anchor="middle" font-size="12" fill="#1a2332">gateway.py · TLS 会话</text>
+    <rect x="454" y="366" width="182" height="34" rx="6" fill="#ffffff" stroke="#f0d9ae"/>
+    <text x="545" y="387" text-anchor="middle" font-size="12" fill="#1a2332">relay.py · 双向泵</text>
+
+    <line x1="360" y1="414" x2="360" y2="438" stroke="#8a97a8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+    <!-- 外部服务层 -->
+    <rect x="60" y="442" width="600" height="86" rx="10" fill="#eef1f6" stroke="#8a97a8" stroke-width="1.2"/>
+    <text x="360" y="466" text-anchor="middle" font-size="14" font-weight="600" fill="#5a6a7e">外部服务（服务器侧）</text>
+    <rect x="84" y="480" width="170" height="34" rx="6" fill="#ffffff" stroke="#d8e0ea"/>
+    <text x="169" y="501" text-anchor="middle" font-size="12" fill="#1a2332">SecureShield Controller</text>
+    <rect x="274" y="480" width="160" height="34" rx="6" fill="#ffffff" stroke="#d8e0ea"/>
+    <text x="354" y="501" text-anchor="middle" font-size="12" fill="#1a2332">TLS Gateway</text>
+    <rect x="454" y="480" width="182" height="34" rx="6" fill="#ffffff" stroke="#d8e0ea"/>
+    <text x="545" y="501" text-anchor="middle" font-size="12" fill="#1a2332">内网资源（按策略放行）</text>
+
+    <!-- 侧栏：启动与门禁 -->
+    <rect x="692" y="100" width="212" height="236" rx="10" fill="#fdecec" stroke="#b91c1c" stroke-width="1.2"/>
+    <text x="798" y="126" text-anchor="middle" font-size="14" font-weight="600" fill="#b91c1c">启动与门禁</text>
+    <text x="708" y="152" font-size="12" fill="#1a2332">· cli.py · 参数与编排</text>
+    <text x="708" y="176" font-size="12" fill="#1a2332">· runtime.py · 启动主流程</text>
+    <text x="708" y="200" font-size="12" fill="#1a2332">· license.py · license 门</text>
+    <text x="708" y="224" font-size="12" fill="#1a2332">· signature module · 内嵌公钥验签</text>
+    <text x="708" y="248" font-size="12" fill="#1a2332">· system_proxy.py · PAC 自动路由</text>
+    <text x="708" y="272" font-size="12" fill="#1a2332">· config.py / env.py · 配置</text>
+    <text x="708" y="296" font-size="12" fill="#1a2332">· private_io.py · 0600 落盘</text>
+    <text x="708" y="320" font-size="12" fill="#1a2332">· trust_store.py · 默认 CA 包</text>
+
+    <!-- 侧栏：附属工具 -->
+    <rect x="692" y="356" width="212" height="106" rx="10" fill="#ffffff" stroke="#d8e0ea" stroke-width="1.2"/>
+    <text x="798" y="382" text-anchor="middle" font-size="14" font-weight="600" fill="#5a6a7e">附属工具</text>
+    <text x="708" y="408" font-size="12" fill="#1a2332">· proxifier.py · 生成 Proxifier 配置</text>
+    <text x="708" y="432" font-size="12" fill="#1a2332">· device_identity.py · 证书提取</text>
+    <text x="708" y="456" font-size="12" fill="#1a2332">· __main__ / client.py · 入口</text>
+
+    <!-- 分发形态说明 -->
+    <rect x="692" y="482" width="212" height="70" rx="10" fill="#ffffff" stroke="#d8e0ea" stroke-width="1.2"/>
+    <text x="798" y="506" text-anchor="middle" font-size="13" font-weight="600" fill="#5a6a7e">分发形态</text>
+    <text x="708" y="530" font-size="12" fill="#1a2332">PyArmor 混淆 + PyInstaller 单文件</text>
+    <text x="708" y="548" font-size="11.5" fill="#5a6a7e">scripts/build_binary.sh 一键构建</text>
+
+    <!-- 关键调用箭头 -->
+    <path d="M 692 180 C 640 160, 630 150, 664 146" fill="none" stroke="#2563eb" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrb)"/>
+    <text x="646" y="128" font-size="11" fill="#2563eb">启动编排</text>
+    <path d="M 692 216 C 655 240, 650 252, 664 258" fill="none" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrb)"/>
+    <text x="600" y="248" font-size="11" fill="#0d9488">策略由门禁后加载</text>
+
+    <!-- 底部注释 -->
+    <text x="60" y="568" font-size="12" fill="#5a6a7e">登录与拉策略走 Controller（HTTPS 443）；业务流量走 Gateway 隧道，目的地址受 policy 匹配约束，策略外一律拒绝。</text>
+    <text x="60" y="590" font-size="12" fill="#5a6a7e">socks5 模式下每条连接自选目标；raw 模式把本地端口全部流量转发到选定的一个目标。</text>
+    <text x="60" y="612" font-size="12" fill="#5a6a7e">socks5 模式可同时托管系统 PAC（macOS / Windows / GNOME）：策略内目标经系统代理进入本机 SOCKS，策略外保持直连；退出或崩溃自动还原。</text>
+  </svg>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="flow">
+  <h2><span class="no">二</span>启动流程</h2>
+  <p class="desc">从命令行到代理监听的完整路径。任何一步失败都以单行 <code>startup failed: …</code> 退出（exit 1），不输出 traceback，不打印账号上下文。</p>
+  <div class="card">
+  <svg viewBox="0 0 920 940" width="100%">
+    <defs>
+      <marker id="farr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9 z" fill="#8a97a8"/>
+      </marker>
+      <marker id="farrg" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9 z" fill="#0d9488"/>
+      </marker>
+      <marker id="farrd" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9 z" fill="#b91c1c"/>
+      </marker>
+    </defs>
+
+    <!-- step 1 -->
+    <rect x="300" y="10" width="320" height="44" rx="8" fill="#eff4ff" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="460" y="30" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">启动</text>
+    <text x="460" y="47" text-anchor="middle" font-size="11.5" fill="#5a6a7e">python3 -m secureshield_py · 或单文件二进制 dist/secureshield</text>
+    <line x1="460" y1="54" x2="460" y2="74" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 2 -->
+    <rect x="300" y="78" width="320" height="44" rx="8" fill="#ffffff" stroke="#8a97a8"/>
+    <text x="460" y="98" text-anchor="middle" font-size="13" font-weight="600" fill="#1a2332">parse_args · 收集参数</text>
+    <text x="460" y="115" text-anchor="middle" font-size="11.5" fill="#5a6a7e">CLI 参数 → 环境变量 SECURE_ACCESS_* → config 默认值</text>
+    <line x1="460" y1="122" x2="460" y2="142" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 3 -->
+    <rect x="300" y="146" width="320" height="44" rx="8" fill="#ffffff" stroke="#8a97a8"/>
+    <text x="460" y="166" text-anchor="middle" font-size="13" font-weight="600" fill="#1a2332">load_config · 读取 JSON 配置</text>
+    <text x="460" y="183" text-anchor="middle" font-size="11.5" fill="#5a6a7e">~/.config/secureshield/config.json，可用 --config 覆盖</text>
+    <line x1="620" y1="168" x2="700" y2="168" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#farrd)"/>
+    <rect x="704" y="148" width="196" height="40" rx="8" fill="#fdecec" stroke="#b91c1c"/>
+    <text x="802" y="165" text-anchor="middle" font-size="11.5" fill="#b91c1c">坏 JSON / 不可读</text>
+    <text x="802" y="181" text-anchor="middle" font-size="11.5" fill="#b91c1c">startup failed → exit 1</text>
+    <line x1="460" y1="190" x2="460" y2="210" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 4: license gate -->
+    <rect x="230" y="214" width="460" height="200" rx="10" fill="#fdecec" stroke="#b91c1c" stroke-width="1.3"/>
+    <text x="460" y="238" text-anchor="middle" font-size="14" font-weight="600" fill="#b91c1c">ensure_licensed · license 门</text>
+    <text x="460" y="258" text-anchor="middle" font-size="11.5" fill="#5a6a7e">hardware_id = md5（本机指纹），每次启动重算并覆盖写入 config</text>
+    <rect x="252" y="272" width="200" height="52" rx="8" fill="#ffffff" stroke="#f0c8c8"/>
+    <text x="352" y="292" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">config 里有 license？</text>
+    <text x="352" y="310" text-anchor="middle" font-size="11" fill="#5a6a7e">也接受 --license / 环境变量</text>
+    <rect x="490" y="272" width="178" height="52" rx="8" fill="#ffffff" stroke="#f0c8c8"/>
+    <text x="579" y="292" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">digital signature 验签</text>
+    <text x="579" y="310" text-anchor="middle" font-size="11" fill="#5a6a7e">内嵌公钥 · 校验 hw_id 与有效期</text>
+    <path d="M 452 298 L 486 298" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+    <text x="466" y="290" font-size="11" fill="#0d9488">是</text>
+
+    <rect x="252" y="338" width="200" height="60" rx="8" fill="#ffffff" stroke="#f0c8c8"/>
+    <text x="352" y="358" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">无 license 且是终端</text>
+    <text x="352" y="374" text-anchor="middle" font-size="11" fill="#5a6a7e">提示 Enter license:</text>
+    <text x="352" y="390" text-anchor="middle" font-size="11" fill="#5a6a7e">验签通过原子写回 config（0600）</text>
+    <path d="M 352 324 L 352 334" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+    <text x="360" y="334" font-size="11" fill="#b45309">否</text>
+
+    <rect x="490" y="338" width="178" height="44" rx="8" fill="#fdecec" stroke="#b91c1c"/>
+    <text x="579" y="356" text-anchor="middle" font-size="11.5" fill="#b91c1c">签名 / 硬件 / 有效期不符</text>
+    <text x="579" y="372" text-anchor="middle" font-size="11.5" fill="#b91c1c">硬失败，绝不降级</text>
+    <path d="M 579 324 L 579 334" stroke="#b91c1c" stroke-width="1.3" marker-end="url(#farrd)"/>
+
+    <text x="460" y="410" text-anchor="middle" font-size="11" fill="#5a6a7e">非终端且无 license：报错并提示向管理员申请，exit 1</text>
+    <line x1="460" y1="414" x2="460" y2="434" stroke="#0d9488" stroke-width="1.4" marker-end="url(#farrg)"/>
+    <text x="470" y="430" font-size="11.5" fill="#0d9488">门通过</text>
+
+    <!-- step 5 -->
+    <rect x="300" y="438" width="320" height="44" rx="8" fill="#ffffff" stroke="#8a97a8"/>
+    <text x="460" y="458" text-anchor="middle" font-size="13" font-weight="600" fill="#1a2332">controller.login · 登录控制器</text>
+    <text x="460" y="475" text-anchor="middle" font-size="11.5" fill="#5a6a7e">POST /controller/api/user/login（HTTPS 443，证书绑定）</text>
+    <line x1="460" y1="482" x2="460" y2="502" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 6 -->
+    <rect x="300" y="506" width="320" height="44" rx="8" fill="#ffffff" stroke="#8a97a8"/>
+    <text x="460" y="526" text-anchor="middle" font-size="13" font-weight="600" fill="#1a2332">fetch_policies · 拉取策略</text>
+    <text x="460" y="543" text-anchor="middle" font-size="11.5" fill="#5a6a7e">policy.py 解析 → 日志 loaded N policies → 可写 policies_out</text>
+    <line x1="460" y1="550" x2="460" y2="570" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 7 -->
+    <rect x="300" y="574" width="320" height="44" rx="8" fill="#ffffff" stroke="#8a97a8"/>
+    <text x="460" y="594" text-anchor="middle" font-size="13" font-weight="600" fill="#1a2332">可选产物</text>
+    <text x="460" y="611" text-anchor="middle" font-size="11.5" fill="#5a6a7e">write_readable_policies · write_proxifier_profile</text>
+    <line x1="460" y1="618" x2="460" y2="638" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 8: system proxy / PAC -->
+    <rect x="300" y="642" width="320" height="52" rx="8" fill="#fff7e8" stroke="#b45309" stroke-width="1.3"/>
+    <text x="460" y="663" text-anchor="middle" font-size="13" font-weight="600" fill="#b45309">system_proxy · PAC 自动路由（仅 socks5）</text>
+    <text x="460" y="682" text-anchor="middle" font-size="11.5" fill="#5a6a7e">本机 HTTP 托管 routing.pac · 策略内代理 / 策略外直连</text>
+    <line x1="460" y1="694" x2="460" y2="714" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+
+    <!-- step 9 -->
+    <rect x="300" y="718" width="320" height="52" rx="8" fill="#ecfdf8" stroke="#0d9488" stroke-width="1.3"/>
+    <text x="460" y="739" text-anchor="middle" font-size="13" font-weight="600" fill="#0d9488">LocalProxy.serve · 监听 127.0.0.1:5050</text>
+    <text x="460" y="758" text-anchor="middle" font-size="11.5" fill="#5a6a7e">按 mode 提供 socks5 或 raw 服务，等待连接</text>
+
+    <!-- stop -->
+    <line x1="460" y1="770" x2="460" y2="790" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#farr)"/>
+    <rect x="300" y="794" width="320" height="44" rx="8" fill="#eef1f6" stroke="#8a97a8"/>
+    <text x="460" y="814" text-anchor="middle" font-size="13" font-weight="600" fill="#5a6a7e">SIGINT / SIGTERM · 优雅停机</text>
+    <text x="460" y="831" text-anchor="middle" font-size="11.5" fill="#5a6a7e">首次停止排空连接，再次信号强制退出</text>
+
+    <!-- 管理员侧注解 -->
+    <rect x="700" y="214" width="200" height="96" rx="8" fill="#fff7e8" stroke="#b45309"/>
+    <text x="800" y="238" text-anchor="middle" font-size="12.5" font-weight="600" fill="#b45309">管理员侧（离线）</text>
+    <text x="714" y="260" font-size="11.5" fill="#1a2332">license keygen 生成密钥对</text>
+    <text x="714" y="280" font-size="11.5" fill="#1a2332">sign --hw-id 用户指纹</text>
+    <text x="714" y="300" font-size="11.5" fill="#1a2332">私钥永不外发</text>
+    <path d="M 700 262 C 680 262, 690 280, 694 294" fill="none" stroke="#b45309" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#farr)"/>
+
+    <text x="60" y="866" font-size="12" fill="#5a6a7e">单行报错约定：ERROR 行只含失败原因，config / controller / username 等上下文仅在 -v（DEBUG）时输出，避免共享终端泄露。</text>
+    <text x="60" y="888" font-size="12" fill="#5a6a7e">license 换发：更换密钥对后需同步更新 license.py 的 EMBEDDED_LICENSE_PUBLIC_KEY 常量并重新构建分发。</text>
+    <text x="60" y="910" font-size="12" fill="#5a6a7e">PAC 开关：config 里 system_proxy 默认开启，环境变量 SECURE_ACCESS_NO_SYSTEM_PROXY=1 可关闭；接管前快照原系统设置到 0600 状态文件，退出或崩溃启动时自动还原。</text>
+  </svg>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="conn">
+  <h2><span class="no">三</span>单连接数据流（socks5 模式）</h2>
+  <p class="desc">代理运行期间，每一条进入 5050 端口的连接都独立走一遍这条路径；策略不匹配的连接立即关闭。</p>
+  <div class="card">
+  <svg viewBox="0 0 920 560" width="100%">
+    <defs>
+      <marker id="carr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9 z" fill="#8a97a8"/>
+      </marker>
+    </defs>
+
+    <rect x="40" y="24" width="150" height="52" rx="8" fill="#f4efff" stroke="#7c3aed"/>
+    <text x="115" y="46" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7c3aed">应用发起连接</text>
+    <text x="115" y="64" text-anchor="middle" font-size="11" fill="#5a6a7e">connect 127.0.0.1:5050</text>
+    <line x1="190" y1="50" x2="230" y2="50" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+
+    <rect x="234" y="24" width="170" height="52" rx="8" fill="#eff4ff" stroke="#2563eb"/>
+    <text x="319" y="46" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563eb">SOCKS5 握手</text>
+    <text x="319" y="64" text-anchor="middle" font-size="11" fill="#5a6a7e">socks5.py 解析请求</text>
+    <line x1="404" y1="50" x2="444" y2="50" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+
+    <rect x="448" y="14" width="200" height="72" rx="8" fill="#ecfdf8" stroke="#0d9488"/>
+    <text x="548" y="36" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0d9488">choose_policy_for_request</text>
+    <text x="548" y="54" text-anchor="middle" font-size="11" fill="#5a6a7e">目标 host:port 与策略匹配</text>
+    <text x="548" y="72" text-anchor="middle" font-size="11" fill="#5a6a7e">raw 模式跳过匹配，用固定目标</text>
+
+    <line x1="648" y1="34" x2="688" y2="34" stroke="#b91c1c" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#carr)"/>
+    <rect x="692" y="14" width="150" height="40" rx="8" fill="#fdecec" stroke="#b91c1c"/>
+    <text x="767" y="39" text-anchor="middle" font-size="12" fill="#b91c1c">不匹配 · 拒绝并关闭</text>
+
+    <line x1="548" y1="86" x2="548" y2="112" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+    <text x="558" y="106" font-size="11" fill="#0d9488">匹配</text>
+
+    <rect x="448" y="116" width="200" height="52" rx="8" fill="#fff7e8" stroke="#b45309"/>
+    <text x="548" y="138" text-anchor="middle" font-size="12.5" font-weight="600" fill="#b45309">建立网关隧道</text>
+    <text x="548" y="156" text-anchor="middle" font-size="11" fill="#5a6a7e">tunnel_factory → gateway.py（TLS）</text>
+    <line x1="648" y1="142" x2="730" y2="142" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+
+    <rect x="734" y="116" width="160" height="52" rx="8" fill="#eef1f6" stroke="#8a97a8"/>
+    <text x="814" y="138" text-anchor="middle" font-size="12.5" font-weight="600" fill="#5a6a7e">TLS Gateway</text>
+    <text x="814" y="156" text-anchor="middle" font-size="11" fill="#5a6a7e">元数据块携带目标地址（网关侧解析）</text>
+
+    <line x1="548" y1="168" x2="548" y2="196" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+
+    <rect x="404" y="200" width="288" height="64" rx="8" fill="#eff4ff" stroke="#2563eb"/>
+    <text x="548" y="224" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563eb">relay.py 双向泵</text>
+    <text x="548" y="244" text-anchor="middle" font-size="11" fill="#5a6a7e">应用 ⇄ 本地代理 ⇄ 网关隧道，任一侧关闭即收尾</text>
+
+    <line x1="404" y1="232" x2="330" y2="232" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+    <rect x="120" y="206" width="206" height="52" rx="8" fill="#f4efff" stroke="#7c3aed"/>
+    <text x="223" y="228" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7c3aed">内网资源</text>
+    <text x="223" y="246" text-anchor="middle" font-size="11" fill="#5a6a7e">策略范围内可达，范围外不可达</text>
+
+    <line x1="548" y1="264" x2="548" y2="292" stroke="#8a97a8" stroke-width="1.3" marker-end="url(#carr)"/>
+    <rect x="404" y="296" width="288" height="48" rx="8" fill="#eef1f6" stroke="#8a97a8"/>
+    <text x="548" y="316" text-anchor="middle" font-size="12.5" font-weight="600" fill="#5a6a7e">连接结束</text>
+    <text x="548" y="334" text-anchor="middle" font-size="11" fill="#5a6a7e">任务回收，不影响代理继续服务新连接</text>
+
+    <text x="40" y="400" font-size="12.5" font-weight="600" fill="#1a2332">并发与生命周期</text>
+    <text x="40" y="424" font-size="12" fill="#5a6a7e">· 每条连接一个 asyncio 任务，互不阻塞；停机时统一取消并排空。</text>
+    <text x="40" y="448" font-size="12" fill="#5a6a7e">· 策略在启动时加载一次，运行期间不热更新；变更需重启客户端。</text>
+    <text x="40" y="472" font-size="12" fill="#5a6a7e">· 目标地址只在网关元数据块中出现，本地 DNS 解析由网关侧完成，避免本地泄露解析记录。</text>
+  </svg>
+  </div>
+</section>
+
+<footer>
+  SecureShield 客户端 · 本图与代码 main 分支 d72933b 对应 · 四层防护：公钥内嵌防伪造授权，字节码加密防静态逆向，日志脱敏防终端泄露，PAC 还原快照防代理残留
+</footer>
+
+</div>
+</body>
+</html>

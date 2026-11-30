@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secureshield-py"
+version = "0.1.0"
+description = "SecureShield local proxy client"
+readme = { file = "secureshield_py/README.md", content-type = "text/markdown" }
+requires-python = ">=3.9"
+
+[project.scripts]
+secureshield = "secureshield_py.cli:main"
+
+[project.optional-dependencies]
+binary = ["pyinstaller>=6.0", "pyarmor>=9.0"]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["secureshield_py*"]
+
+[tool.setuptools.package-data]
+secureshield_py = ["README.md"]

@@ -1,0 +1,41 @@
+[Unit]
+Description=SecureShield local proxy client
+Documentation=https://github.com/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=secureshield
+Group=secureshield
+
+# Secrets (password/token) live here, not in the unit. See secureshield.env.example.
+EnvironmentFile=/etc/secureshield/secureshield.env
+
+# Config file path; the CLI also honors SECURE_ACCESS_CONFIG from the EnvironmentFile.
+ExecStart=/usr/local/bin/secureshield --config /etc/secureshield/config.json
+
+Restart=on-failure
+RestartSec=5s
+
+# Clean shutdown: the client handles SIGINT (KeyboardInterrupt -> "stopped").
+KillSignal=SIGINT
+TimeoutStopSec=20s
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+# Allow writing generated policy/proxifier output if you point them at a state dir.
+ReadWritePaths=/var/lib/secureshield
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.workbuddy/
+
+# macOS / editor noise
+.DS_Store
+
+# Local secrets and machine-specific config
+config.json
+certs/*.pem
+secureshield_py/config.json
+secureshield_py/certs/*.pem
+deploy/secureshield.env
+*.key
+*.deviceId
+license_private_key.hex
+license_public_key.hex
+
+# Generated outputs
+build/
+dist/
+.worktrees/
+.superpowers/
+secureshield_policies.txt
+
+settings.local.json
+secureshield_proxifier.ppx
+secureshield_py/jay.json

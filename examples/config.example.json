@@ -1,0 +1,23 @@
+{
+  "controller": "https://bacore.smartfren.com:443",
+  "username": "your.username",
+  "password": "your.password",
+  "device_address": "your-device-address",
+  "device_id": "your-device-address",
+  "version": "3.4.2",
+  "os": "Mac",
+  "os_type": 1,
+  "ip_address": "",
+  "certfile": "~/.config/secureshield/certs/ua_embedded_cert.pem",
+  "keyfile": "~/.config/secureshield/certs/ua_embedded_key.pem",
+  "cafile": null,
+  "insecure": true,
+  "license": null,
+  "policies_out": "secureshield_policies.txt",
+  "mode": "socks5",
+  "system_proxy": true,
+  "listen_host": "127.0.0.1",
+  "listen_port": 5050,
+  "verbose": 0,
+  "show_policies": false
+}

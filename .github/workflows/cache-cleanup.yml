@@ -1,0 +1,33 @@
+name: Cache cleanup (3-day retention)
+
+# actions/cache has no retention-days input and the cache retention-limit REST
+# API is a paid feature (402 on free accounts), so a scheduled cleanup is the
+# only free option. Runs weekly, deleting caches not accessed for 3+ days.
+on:
+  schedule:
+    - cron: '17 3 * * 0'   # 03:17 UTC every Sunday
+  workflow_dispatch:
+
+permissions:
+  actions: write   # required to DELETE caches via the REST API
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete caches older than 3 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cutoff=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "Cutoff: $cutoff"
+          gh api "repos/$REPO/actions/caches" --paginate \
+            --jq ".actions_caches[] | select(.last_accessed_at < \"$cutoff\") | .id" \
+          | while read -r id; do
+              [ -z "$id" ] && continue
+              echo "Deleting cache $id"
+              gh api -X DELETE "repos/$REPO/actions/caches/$id" >/dev/null || echo "Failed to delete $id"
+            done
+          echo "Cleanup done"
